@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#059669">
+    <meta name="description" content="Skill-based golf contest platform">
+    <title>Golf Contest Platform</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js for analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="data:application/manifest+json,{
+        \"name\":\"Golf Contest Platform\",
+        \"short_name\":\"GolfContest\",
+        \"start_url\":\"/\",
+        \"display\":\"standalone\",
+        \"theme_color\":\"#059669\",
+        \"background_color\":\"#ffffff\"
+    }">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+            min-height: 100vh;
+        }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #059669;
+            border-radius: 10px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #047857;
+        }
+        
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        
+        /* Card hover effects */
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
+        }
+        
+        /* Loading spinner */
+        .loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #059669;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Mobile optimizations */
+        @media (max-width: 640px) {
+            .container {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        // ==================== DATA MODELS ====================
+        
+        // Sample golfers data
+        const GOLFERS = [
+            { id: '1', name: 'Scottie Scheffler', country: '🇺🇸 USA', world_ranking: 1, avatar: 'SS' },
+            { id: '2', name: 'Rory McIlroy', country: '🇬🇧 NIR', world_ranking: 2, avatar: 'RM' },
+            { id: '3', name: 'Jon Rahm', country: '🇪🇸 ESP', world_ranking: 3, avatar: 'JR' },
+            { id: '4', name: 'Viktor Hovland', country: '🇳🇴 NOR', world_ranking: 4, avatar: 'VH' },
+            { id: '5', name: 'Patrick Cantlay', country: '🇺🇸 USA', world_ranking: 5, avatar: 'PC' },
+            { id: '6', name: 'Xander Schauffele', country: '🇺🇸 USA', world_ranking: 6, avatar: 'XS' },
+            { id: '7', name: 'Max Homa', country: '🇺🇸 USA', world_ranking: 7, avatar: 'MH' },
+            { id: '8', name: 'Matt Fitzpatrick', country: '🇬🇧 ENG', world_ranking: 8, avatar: 'MF' },
+            { id: '9', name: 'Brian Harman', country: '🇺🇸 USA', world_ranking: 9, avatar: 'BH' },
+            { id: '10', name: 'Wyndham Clark', country: '🇺🇸 USA', world_ranking: 10, avatar: 'WC' }
+        ];
+        
+        // Initial data store
+        let store = {
+            currentUser: null,
+            users: [
+                { id: '1', email: 'admin@example.com', password: 'Admin123!', full_name: 'Admin User', role: 'admin', phone: '+1234567890', created_at: new Date().toISOString() },
+                { id: '2', email: 'user@example.com', password: 'User123!', full_name: 'John Golfer', role: 'user', phone: '+1987654321', created_at: new Date().toISOString() }
+            ],
+            contests: [
+                {
+                    id: '1',
+                    title: 'The Masters Tournament',
+                    description: 'Pick the top 5 golfers for the Masters at Augusta National',
+                    entry_deadline: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+                    start_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+                    end_date: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+                    status: 'active',
+                    max_entries: 1,
+                    prize_pool: '$10,000',
+                    created_at: new Date().toISOString()
+                },
+                {
+                    id: '2',
+                    title: 'PGA Championship',
+                    description: 'Select your dream team for the PGA Championship',
+                    entry_deadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+                    start_date: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
+                    end_date: new Date(Date.now() + 17 * 24 * 60 * 60 * 1000).toISOString(),
+                    status: 'active',
+                    max_entries: 1,
+                    prize_pool: '$15,000',
+                    created_at: new Date().toISOString()
+                },
+                {
+                    id: '3',
+                    title: 'US Open',
+                    description: 'Challenge yourself in the toughest major',
+                    entry_deadline: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+                    start_date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+                    end_date: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
+                    status: 'completed',
+                    max_entries: 1,
+                    prize_pool: '$12,500',
+                    created_at: new Date(Date.now() - 21 * 24 * 60 * 60 * 1000).toISOString()
+                }
+            ],
+            submissions: [
+                {
+                    id: '1',
+                    user_id: '2',
+                    contest_id: '3',
+                    picks: ['Scottie Scheffler', 'Rory McIlroy', 'Jon Rahm', 'Viktor Hovland', 'Patrick Cantlay'],
+                    submitted_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+                    total_score: 42,
+                    rank: 1,
+                    is_valid: true
+                }
+            ],
+            scores: [],
+            notifications: []
+        };
+        
+        // Generate dummy scores for contests
+        function generateScores() {
+            const golfers = GOLFERS.map(g => g.name);
+            const scores = [];
+            
+            store.contests.forEach(contest => {
+                if (contest.status === 'active' || contest.status === 'completed') {
+                    golfers.forEach((golfer, index) => {
+                        // Generate realistic golf scores (-10 to +10 relative to par)
+                        const score = -5 + Math.random() * 20;
+                        scores.push({
+                            id: `${contest.id}-${golfer}`,
+                            golfer_name: golfer,
+                            contest_id: contest.id,
+                            round: 1,
+                            score: Math.round(score),
+                            total_strokes: 72 + Math.round(score),
+                            position: index + 1
+                        });
+                    });
+                }
+            });
+            
+            store.scores = scores;
+            updateSubmissionScores();
+        }
+        
+        // Update submission scores based on actual golfer performances
+        function updateSubmissionScores() {
+            store.submissions.forEach(submission => {
+                const contestScores = store.scores.filter(s => s.contest_id === submission.contest_id);
+                let totalScore = 0;
+                
+                submission.picks.forEach(pick => {
+                    const golferScore = contestScores.find(s => s.golfer_name === pick);
+                    if (golferScore) {
+                        totalScore += golferScore.score;
+                    }
+                });
+                
+                submission.total_score = totalScore;
+            });
+            
+            // Recalculate ranks for each contest
+            store.contests.forEach(contest => {
+                const contestSubmissions = store.submissions.filter(s => s.contest_id === contest.id);
+                contestSubmissions.sort((a, b) => b.total_score - a.total_score);
+                contestSubmissions.forEach((sub, idx) => {
+                    sub.rank = idx + 1;
+                });
+            });
+            
+            saveToLocalStorage();
+        }
+        
+        // Local storage persistence
+        function saveToLocalStorage() {
+            localStorage.setItem('golf_contest_store', JSON.stringify({
+                users: store.users,
+                contests: store.contests,
+                submissions: store.submissions,
+                scores: store.scores,
+                notifications: store.notifications
+            }));
+        }
+        
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('golf_contest_store');
+            if (saved) {
+                const data = JSON.parse(saved);
+                store.users = data.users;
+                store.contests = data.contests;
+                store.submissions = data.submissions;
+                store.scores = data.scores;
+                store.notifications = data.notifications || [];
+            } else {
+                generateScores();
+            }
+        }
+        
+        // Authentication functions
+        function login(email, password) {
+            const user = store.users.find(u => u.email === email && u.password === password);
+            if (user) {
+                store.currentUser = { ...user, password: undefined };
+                saveToLocalStorage();
+                return { success: true, user: store.currentUser };
+            }
+            return { success: false, error: 'Invalid email or password' };
+        }
+        
+        function signup(userData) {
+            const existingUser = store.users.find(u => u.email === userData.email);
+            if (existingUser) {
+                return { success: false, error: 'Email already exists' };
+            }
+            
+            const newUser = {
+                id: Date.now().toString(),
+                ...userData,
+                role: 'user',
+                created_at: new Date().toISOString()
+            };
+            store.users.push(newUser);
+            store.currentUser = { ...newUser, password: undefined };
+            saveToLocalStorage();
+            return { success: true, user: store.currentUser };
+        }
+        
+        function logout() {
+            store.currentUser = null;
+            render();
+        }
+        
+        // Contest functions
+        function createContest(contestData) {
+            const newContest = {
+                id: Date.now().toString(),
+                ...contestData,
+                created_at: new Date().toISOString(),
+                status: 'draft'
+            };
+            store.contests.push(newContest);
+            saveToLocalStorage();
+            return newContest;
+        }
+        
+        function updateContest(id, updates) {
+            const index = store.contests.findIndex(c => c.id === id);
+            if (index !== -1) {
+                store.contests[index] = { ...store.contests[index], ...updates };
+                saveToLocalStorage();
+                return store.contests[index];
+            }
+            return null;
+        }
+        
+        function submitPicks(contestId, picks) {
+            const contest = store.contests.find(c => c.id === contestId);
+            
+            // Server-side deadline check
+            if (new Date(contest.entry_deadline) < new Date()) {
+                return { success: false, error: 'Submission deadline has passed' };
+            }
+            
+            // Check if user already submitted
+            const existingSubmission = store.submissions.find(
+                s => s.user_id === store.currentUser.id && s.contest_id === contestId
+            );
+            
+            if (existingSubmission) {
+                return { success: false, error: 'You have already submitted picks for this contest' };
+            }
+            
+            const newSubmission = {
+                id: Date.now().toString(),
+                user_id: store.currentUser.id,
+                contest_id: contestId,
+                picks: picks,
+                submitted_at: new Date().toISOString(),
+                total_score: 0,
+                rank: null,
+                is_valid: true
+            };
+            
+            store.submissions.push(newSubmission);
+            saveToLocalStorage();
+            
+            // Send notification
+            addNotification(store.currentUser.id, 'submission', `Your picks for ${contest.title} have been submitted!`);
+            
+            return { success: true, submission: newSubmission };
+        }
+        
+        function addNotification(userId, type, message) {
+            const notification = {
+                id: Date.now().toString(),
+                user_id: userId,
+                type: type,
+                message: message,
+                read: false,
+                created_at: new Date().toISOString()
+            };
+            store.notifications.push(notification);
+            saveToLocalStorage();
+            
+            // Simulate SMS/Email
+            console.log(`[Notification] ${type}: ${message}`);
+            if (type === 'submission') {
+                console.log(`[SMS] Would send SMS to user ${userId}: ${message}`);
+                console.log(`[Email] Would send email to user ${userId}: ${message}`);
+            }
+        }
+        
+        function runScoring() {
+            generateScores();
+            addNotification('system', 'scoring', 'Scoring engine has been run successfully!');
+            saveToLocalStorage();
+            return true;
+        }
+        
+        // Helper functions
+        function getUserSubmissions(userId) {
+            return store.submissions.filter(s => s.user_id === userId);
+        }
+        
+        function getContestLeaderboard(contestId) {
+            const submissions = store.submissions
+                .filter(s => s.contest_id === contestId && s.is_valid)
+                .sort((a, b) => (b.total_score || 0) - (a.total_score || 0));
+            
+            return submissions.map((sub, index) => {
+                const user = store.users.find(u => u.id === sub.user_id);
+                return {
+                    rank: index + 1,
+                    user_name: user?.full_name || 'Unknown',
+                    total_score: sub.total_score || 0,
+                    picks: sub.picks
+                };
+            });
+        }
+        
+        function getUserStats(userId) {
+            const userSubmissions = getUserSubmissions(userId);
+            const totalScore = userSubmissions.reduce((sum, s) => sum + (s.total_score || 0), 0);
+            const avgRank = userSubmissions.reduce((sum, s) => sum + (s.rank || 0), 0) / (userSubmissions.length || 1);
+            const bestRank = Math.min(...userSubmissions.map(s => s.rank || 999));
+            
+            return {
+                totalContests: userSubmissions.length,
+                totalScore: totalScore,
+                avgRank: avgRank,
+                bestRank: bestRank === 999 ? null : bestRank,
+                wins: userSubmissions.filter(s => s.rank === 1).length
+            };
+        }
+        
+        function getAdminStats() {
+            return {
+                totalUsers: store.users.length,
+                totalContests: store.contests.length,
+                totalSubmissions: store.submissions.length,
+                activeContests: store.contests.filter(c => c.status === 'active').length,
+                completedContests: store.contests.filter(c => c.status === 'completed').length
+            };
+        }
+        
+        // ==================== UI COMPONENTS ====================
+        
+        // Navigation Component
+        function Navigation() {
+            if (!store.currentUser) return null;
+            
+            return `
+                <nav class="bg-white shadow-lg sticky top-0 z-50">
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                        <div class="flex justify-between h-16">
+                            <div class="flex items-center">
+                                <div class="flex-shrink-0 flex items-center">
+                                    <i class="fas fa-golf-ball text-green-600 text-2xl mr-2"></i>
+                                    <span class="text-xl font-bold text-gray-900">GolfContest</span>
+                                </div>
+                                <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                                    <a href="#" onclick="navigateTo('dashboard'); return false;" class="nav-link ${getCurrentView() === 'dashboard' ? 'border-green-500 text-gray-900' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                        Dashboard
+                                    </a>
+                                    <a href="#" onclick="navigateTo('contests'); return false;" class="nav-link ${getCurrentView() === 'contests' ? 'border-green-500 text-gray-900' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                        Contests
+                                    </a>
+                                    <a href="#" onclick="navigateTo('leaderboard'); return false;" class="nav-link ${getCurrentView() === 'leaderboard' ? 'border-green-500 text-gray-900' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                        Leaderboard
+                                    </a>
+                                    ${store.currentUser.role === 'admin' ? `
+                                        <a href="#" onclick="navigateTo('admin'); return false;" class="nav-link ${getCurrentView() === 'admin' ? 'border-green-500 text-gray-900' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'} inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">
+                                            Admin
+                                        </a>
+                                    ` : ''}
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-4">
+                                <div class="relative">
+                                    <button onclick="toggleNotifications()" class="text-gray-500 hover:text-gray-700">
+                                        <i class="fas fa-bell text-xl"></i>
+                                        ${getUnreadNotificationCount() > 0 ? `<span class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 transform translate-x-1/2 -translate-y-1/2 bg-red-600 rounded-full">${getUnreadNotificationCount()}</span>` : ''}
+                                    </button>
+                                    <div id="notificationPanel" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl z-50">
+                                        <div class="p-4">
+                                            <h3 class="text-lg font-semibold mb-2">Notifications</h3>
+                                            <div id="notificationList"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-3">
+                                    <span class="text-sm text-gray-700">${store.currentUser.full_name}</span>
+                                    <button onclick="logout()" class="text-gray-500 hover:text-gray-700">
+                                        <i class="fas fa-sign-out-alt text-xl"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </nav>
+            `;
+        }
+        
+        // Landing Page
+        function LandingPage() {
+            return `
+                <div class="min-h-screen bg-gradient-to-br from-green-50 to-blue-50">
+                    <!-- Hero Section -->
+                    <div class="relative overflow-hidden">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24">
+                            <div class="text-center fade-in">
+                                <div class="flex justify-center mb-6">
+                                    <i class="fas fa-golf-ball text-green-600 text-6xl pulse"></i>
+                                </div>
+                                <h1 class="text-5xl md:text-6xl font-bold text-gray-900 mb-6">
+                                    Golf Contest Platform
+                                </h1>
+                                <p class="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
+                                    Test your golf knowledge, compete with friends, and win amazing prizes
+                                </p>
+                                <div class="flex gap-4 justify-center flex-wrap">
+                                    <button onclick="showLogin()" class="bg-green-600 text-white px-8 py-3 rounded-lg font-semibold hover:bg-green-700 transition transform hover:scale-105">
+                                        Sign In
+                                    </button>
+                                    <button onclick="showSignup()" class="bg-white text-green-600 px-8 py-3 rounded-lg font-semibold border border-green-600 hover:bg-green-50 transition transform hover:scale-105">
+                                        Create Account
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Features -->
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
+                        <div class="grid md:grid-cols-3 gap-8">
+                            ${FeatureCard('fa-trophy', 'Skill-Based Contests', 'Pick your golfers and compete based on their actual performance')}
+                            ${FeatureCard('fa-users', 'Real-Time Leaderboard', 'Watch rankings update live as scores come in')}
+                            ${FeatureCard('fa-clock', 'Before Deadline', 'Submit your picks before the entry deadline')}
+                        </div>
+                    </div>
+                    
+                    <!-- How It Works -->
+                    <div class="bg-white py-20">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <h2 class="text-3xl font-bold text-center text-gray-900 mb-12">How It Works</h2>
+                            <div class="grid md:grid-cols-4 gap-8">
+                                ${StepCard('1', 'Sign Up', 'Create your free account in seconds')}
+                                ${StepCard('2', 'Join Contest', 'Select an active contest to join')}
+                                ${StepCard('3', 'Pick Golfers', 'Choose your top 5 golfers before deadline')}
+                                ${StepCard('4', 'Win Prizes', 'Compete on the leaderboard and win!')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function FeatureCard(icon, title, description) {
+            return `
+                <div class="text-center p-6 bg-white rounded-xl shadow-sm card-hover">
+                    <div class="flex justify-center mb-4">
+                        <i class="fas ${icon} text-green-600 text-4xl"></i>
+                    </div>
+                    <h3 class="text-xl font-semibold mb-2">${title}</h3>
+                    <p class="text-gray-600">${description}</p>
+                </div>
+            `;
+        }
+        
+        function StepCard(step, title, description) {
+            return `
+                <div class="text-center">
+                    <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <span class="text-2xl font-bold text-green-600">${step}</span>
+                    </div>
+                    <h3 class="text-lg font-semibold mb-2">${title}</h3>
+                    <p class="text-gray-600">${description}</p>
+                </div>
+            `;
+        }
+        
+        // Dashboard Page
+        function DashboardPage() {
+            const stats = getUserStats(store.currentUser.id);
+            const userSubmissions = getUserSubmissions(store.currentUser.id);
+            const activeContests = store.contests.filter(c => c.status === 'active' && new Date(c.entry_deadline) > new Date());
+            
+            return `
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <!-- Welcome Section -->
+                    <div class="mb-8">
+                        <h1 class="text-3xl font-bold text-gray-900">Welcome back, ${store.currentUser.full_name}!</h1>
+                        <p class="text-gray-600 mt-2">Ready to test your golf knowledge?</p>
+                    </div>
+                    
+                    <!-- Stats Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                        ${StatCard('fa-trophy', 'Total Contests', stats.totalContests, 'text-yellow-500')}
+                        ${StatCard('fa-chart-line', 'Average Rank', stats.avgRank.toFixed(1), 'text-blue-500')}
+                        ${StatCard('fa-medal', 'Best Rank', stats.bestRank ? `#${stats.bestRank}` : 'N/A', 'text-green-500')}
+                        ${StatCard('fa-star', 'Wins', stats.wins, 'text-purple-500')}
+                    </div>
+                    
+                    <!-- Active Contests -->
+                    <div class="mb-8">
+                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Active Contests</h2>
+                        <div class="grid gap-4">
+                            ${activeContests.length > 0 ? activeContests.map(contest => ContestCard(contest)).join('') : '<p class="text-gray-500 text-center py-8">No active contests at the moment. Check back soon!</p>'}
+                        </div>
+                    </div>
+                    
+                    <!-- Recent Submissions -->
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-900 mb-4">Your Recent Contests</h2>
+                        ${userSubmissions.length > 0 ? `
+                            <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                                <ul class="divide-y divide-gray-200">
+                                    ${userSubmissions.slice(0, 5).map(sub => {
+                                        const contest = store.contests.find(c => c.id === sub.contest_id);
+                                        return `
+                                            <li class="px-6 py-4 hover:bg-gray-50">
+                                                <div class="flex items-center justify-between flex-wrap gap-4">
+                                                    <div>
+                                                        <p class="text-sm font-medium text-green-600">${contest?.title}</p>
+                                                        <p class="text-sm text-gray-500">
+                                                            Rank: ${sub.rank || 'Pending'} | Score: ${sub.total_score || 0}
+                                                        </p>
+                                                    </div>
+                                                    <button onclick="viewContestLeaderboard('${sub.contest_id}')" class="text-sm text-green-600 hover:text-green-500">
+                                                        View Leaderboard →
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        `;
+                                    }).join('')}
+                                </ul>
+                            </div>
+                        ` : '<p class="text-gray-500 text-center py-8">You haven\'t joined any contests yet.</p>'}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function StatCard(icon, title, value, colorClass) {
+            return `
+                <div class="bg-white rounded-lg shadow p-6 card-hover">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas ${icon} ${colorClass} text-3xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">${title}</p>
+                            <p class="text-2xl font-semibold text-gray-900">${value}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function ContestCard(contest) {
+            const deadline = new Date(contest.entry_deadline);
+            const isExpired = deadline < new Date();
+            const hasSubmitted = store.submissions.some(s => s.user_id === store.currentUser.id && s.contest_id === contest.id);
+            
+            return `
+                <div class="bg-white rounded-lg shadow p-6 card-hover">
+                    <div class="flex justify-between items-start flex-wrap gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-2">
+                                <h3 class="text-lg font-semibold text-gray-900">${contest.title}</h3>
+                                ${contest.prize_pool ? `<span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">${contest.prize_pool}</span>` : ''}
+                            </div>
+                            <p class="text-gray-600 mt-1">${contest.description}</p>
+                            <div class="flex items-center gap-4 mt-3 text-sm text-gray-500">
+                                <span><i class="far fa-calendar-alt mr-1"></i> Deadline: ${deadline.toLocaleDateString()}</span>
+                                <span><i class="far fa-clock mr-1"></i> ${deadline.toLocaleTimeString()}</span>
+                            </div>
+                        </div>
+                        <div>
+                            ${!isExpired && !hasSubmitted ? `
+                                <button onclick="showSubmitPicks('${contest.id}')" class="bg-green-600 text-white px-6 py-2 rounded-md font-semibold hover:bg-green-700 transition transform hover:scale-105">
+                                    Submit Picks
+                                </button>
+                            ` : hasSubmitted ? `
+                                <button disabled class="bg-gray-300 text-gray-600 px-6 py-2 rounded-md font-semibold cursor-not-allowed">
+                                    Already Submitted
+                                </button>
+                            ` : isExpired ? `
+                                <button onclick="viewContestLeaderboard('${contest.id}')" class="bg-gray-200 text-gray-700 px-6 py-2 rounded-md font-semibold hover:bg-gray-300 transition">
+                                    View Results
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Submit Picks Page
+        function SubmitPicksPage(contestId) {
+            const contest = store.contests.find(c => c.id === contestId);
+            if (!contest) return '<div class="text-center py-12">Contest not found</div>';
+            
+            if (new Date(contest.entry_deadline) < new Date()) {
+                return `
+                    <div class="max-w-4xl mx-auto px-4 py-8 text-center">
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-6">
+                            <i class="fas fa-clock text-red-500 text-5xl mb-4"></i>
+                            <h2 class="text-2xl font-bold text-red-600 mb-2">Deadline Passed</h2>
+                            <p class="text-gray-600">The submission deadline for this contest has passed.</p>
+                            <button onclick="navigateTo('contests')" class="mt-4 bg-green-600 text-white px-6 py-2 rounded-md">Back to Contests</button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            return `
+                <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div class="bg-white rounded-lg shadow-sm p-6">
+                        <h1 class="text-2xl font-bold text-gray-900 mb-2">${contest.title}</h1>
+                        <p class="text-gray-600 mb-6">${contest.description}</p>
+                        
+                        <div class="border-t border-b border-gray-200 py-4 mb-6">
+                            <p class="text-sm text-gray-500">
+                                <i class="far fa-calendar-alt mr-2"></i>
+                                Deadline: ${new Date(contest.entry_deadline).toLocaleString()}
+                            </p>
+                            <p class="text-sm text-gray-500 mt-1">
+                                <i class="fas fa-golf-ball mr-2"></i>
+                                Select your top 5 golfers
+                            </p>
+                        </div>
+                        
+                        <form id="picksForm" onsubmit="handleSubmitPicks(event, '${contestId}')">
+                            <div class="space-y-4" id="picksList"></div>
+                            
+                            <div class="pt-6">
+                                <button type="submit" class="w-full bg-green-600 text-white py-3 rounded-md font-semibold hover:bg-green-700 transition transform hover:scale-105">
+                                    Submit Picks
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Contests Page
+        function ContestsPage() {
+            const allContests = store.contests.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            
+            return `
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div class="mb-8">
+                        <h1 class="text-3xl font-bold text-gray-900">All Contests</h1>
+                        <p class="text-gray-600 mt-2">Browse and join available contests</p>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        ${allContests.map(contest => ContestCard(contest)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Leaderboard Page
+        function LeaderboardPage(contestId = null) {
+            if (contestId) {
+                const contest = store.contests.find(c => c.id === contestId);
+                const leaderboard = getContestLeaderboard(contestId);
+                
+                return `
+                    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                        <div class="mb-8">
+                            <button onclick="navigateTo('leaderboard')" class="text-green-600 hover:text-green-700 mb-4 inline-flex items-center">
+                                <i class="fas fa-arrow-left mr-2"></i> Back to All Leaderboards
+                            </button>
+                            <h1 class="text-3xl font-bold text-gray-900">${contest?.title} Leaderboard</h1>
+                            <p class="text-gray-600 mt-2">Real-time rankings based on golf picks</p>
+                        </div>
+                        
+                        ${LeaderboardTable(leaderboard)}
+                    </div>
+                `;
+            }
+            
+            // Show all contests leaderboards
+            const contestsWithSubmissions = store.contests.filter(c => 
+                store.submissions.some(s => s.contest_id === c.id)
+            );
+            
+            return `
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div class="mb-8">
+                        <h1 class="text-3xl font-bold text-gray-900">Leaderboards</h1>
+                        <p class="text-gray-600 mt-2">View rankings for all contests</p>
+                    </div>
+                    
+                    <div class="space-y-8">
+                        ${contestsWithSubmissions.map(contest => {
+                            const leaderboard = getContestLeaderboard(contest.id);
+                            return `
+                                <div class="bg-white rounded-lg shadow p-6">
+                                    <div class="flex justify-between items-center mb-4 flex-wrap gap-4">
+                                        <h2 class="text-xl font-bold text-gray-900">${contest.title}</h2>
+                                        <button onclick="viewContestLeaderboard('${contest.id}')" class="text-green-600 hover:text-green-700">
+                                            View Full Leaderboard →
+                                        </button>
+                                    </div>
+                                    ${LeaderboardTable(leaderboard.slice(0, 5))}
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        
+        function LeaderboardTable(leaderboard) {
+            if (leaderboard.length === 0) {
+                return '<p class="text-gray-500 text-center py-8">No submissions yet. Be the first to join!</p>';
+            }
+            
+            return `
+                <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                    <ul class="divide-y divide-gray-200">
+                        ${leaderboard.map(entry => `
+                            <li class="px-6 py-4 hover:bg-gray-50">
+                                <div class="flex items-center justify-between flex-wrap gap-4">
+                                    <div class="flex items-center space-x-4">
+                                        <div class="flex-shrink-0 w-12">
+                                            ${entry.rank === 1 ? '<i class="fas fa-trophy text-yellow-500 text-2xl"></i>' :
+                                              entry.rank === 2 ? '<i class="fas fa-medal text-gray-400 text-2xl"></i>' :
+                                              entry.rank === 3 ? '<i class="fas fa-medal text-amber-600 text-2xl"></i>' :
+                                              `<span class="text-lg font-semibold text-gray-500">#${entry.rank}</span>`}
+                                        </div>
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-900">${entry.user_name}</p>
+                                            <p class="text-xs text-gray-500">Picks: ${entry.picks?.slice(0, 3).join(', ')}${entry.picks?.length > 3 ? '...' : ''}</p>
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-lg font-semibold text-green-600">${entry.total_score}</p>
+                                        <p class="text-xs text-gray-500">points</p>
+                                    </div>
+                                </div>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+        
+        // Admin Page
+        function AdminPage() {
+            if (store.currentUser?.role !== 'admin') {
+                return '<div class="text-center py-12 text-red-600">Access denied. Admin only.</div>';
+            }
+            
+            const stats = getAdminStats();
+            const recentSubmissions = store.submissions.slice(0, 10);
+            
+            return `
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 fade-in">
+                    <div class="flex justify-between items-center mb-8 flex-wrap gap-4">
+                        <h1 class="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
+                        <div class="flex gap-3">
+                            <button onclick="showCreateContest()" class="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 flex items-center gap-2">
+                                <i class="fas fa-plus"></i> Create Contest
+                            </button>
+                            <button onclick="runScoringAndRefresh()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2">
+                                <i class="fas fa-sync-alt"></i> Run Scoring
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Stats Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
+                        ${StatCard('fa-users', 'Total Users', stats.totalUsers, 'text-blue-500')}
+                        ${StatCard('fa-trophy', 'Total Contests', stats.totalContests, 'text-green-500')}
+                        ${StatCard('fa-pen', 'Submissions', stats.totalSubmissions, 'text-purple-500')}
+                        ${StatCard('fa-play', 'Active Contests', stats.activeContests, 'text-yellow-500')}
+                        ${StatCard('fa-check', 'Completed', stats.completedContests, 'text-gray-500')}
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="grid md:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h2 class="text-xl font-bold text-gray-900 mb-4">Quick Actions</h2>
+                            <div class="space-y-3">
+                                <button onclick="showCreateContest()" class="w-full text-left px-4 py-2 bg-gray-50 rounded hover:bg-gray-100">
+                                    <i class="fas fa-plus-circle text-green-600 mr-2"></i> Create New Contest
+                                </button>
+                                <button onclick="runScoringAndRefresh()" class="w-full text-left px-4 py-2 bg-gray-50 rounded hover:bg-gray-100">
+                                    <i class="fas fa-calculator text-blue-600 mr-2"></i> Run Scoring Engine
+                                </button>
+                                <button onclick="exportData()" class="w-full text-left px-4 py-2 bg-gray-50 rounded hover:bg-gray-100">
+                                    <i class="fas fa-download text-purple-600 mr-2"></i> Export Data
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-white rounded-lg shadow p-6">
+                            <h2 class="text-xl font-bold text-gray-900 mb-4">Recent Activity</h2>
+                            <div class="space-y-2 max-h-64 overflow-y-auto">
+                                ${recentSubmissions.map(sub => {
+                                    const user = store.users.find(u => u.id === sub.user_id);
+                                    const contest = store.contests.find(c => c.id === sub.contest_id);
+                                    return `
+                                        <div class="text-sm py-2 border-b border-gray-100">
+                                            <span class="font-medium">${user?.full_name}</span> submitted picks for 
+                                            <span class="text-green-600">${contest?.title}</span>
+                                            <span class="text-gray-400 text-xs block">${new Date(sub.submitted_at).toLocaleString()}</span>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- All Contests Management -->
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <h2 class="text-xl font-bold text-gray-900 mb-4">Manage Contests</h2>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead>
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deadline</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200">
+                                    ${store.contests.map(contest => `
+                                        <tr>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${contest.title}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap">
+                                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(contest.status)}">
+                                                    ${contest.status}
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${new Date(contest.entry_deadline).toLocaleDateString()}</td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                                <button onclick="editContest('${contest.id}')" class="text-blue-600 hover:text-blue-900 mr-3">Edit</button>
+                                                <button onclick="toggleContestStatus('${contest.id}')" class="text-green-600 hover:text-green-900">${contest.status === 'active' ? 'Close' : 'Activate'}</button>
+                                            </td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Login/Signup Modals
+        function LoginModal() {
+            return `
+                <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 fade-in" onclick="closeModal(event)">
+                    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4" onclick="event.stopPropagation()">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-gray-900">Sign In</h2>
+                            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+                        <form onsubmit="handleLogin(event)">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                    <input type="email" id="loginEmail" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                                    <input type="password" id="loginPassword" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-md font-semibold hover:bg-green-700 transition">
+                                    Sign In
+                                </button>
+                            </div>
+                        </form>
+                        <p class="text-center text-sm text-gray-600 mt-4">
+                            Don't have an account? 
+                            <button onclick="showSignup()" class="text-green-600 hover:text-green-500">Sign up</button>
+                        </p>
+                        <div class="mt-4 p-3 bg-gray-50 rounded text-xs text-gray-500">
+                            <p class="font-semibold mb-1">Demo Accounts:</p>
+                            <p>Admin: admin@example.com / Admin123!</p>
+                            <p>User: user@example.com / User123!</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function SignupModal() {
+            return `
+                <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 fade-in" onclick="closeModal(event)">
+                    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-gray-900">Create Account</h2>
+                            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+                        <form onsubmit="handleSignup(event)">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                                    <input type="text" id="signupName" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                    <input type="email" id="signupEmail" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Phone (optional)</label>
+                                    <input type="tel" id="signupPhone" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                                    <input type="password" id="signupPassword" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-green-500 focus:border-green-500">
+                                </div>
+                                <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-md font-semibold hover:bg-green-700 transition">
+                                    Create Account
+                                </button>
+                            </div>
+                        </form>
+                        <p class="text-center text-sm text-gray-600 mt-4">
+                            Already have an account? 
+                            <button onclick="showLogin()" class="text-green-600 hover:text-green-500">Sign in</button>
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function CreateContestModal() {
+            return `
+                <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 fade-in" onclick="closeModal(event)">
+                    <div class="bg-white rounded-lg p-8 max-w-md w-full mx-4" onclick="event.stopPropagation()">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-2xl font-bold text-gray-900">Create Contest</h2>
+                            <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-times text-xl"></i>
+                            </button>
+                        </div>
+                        <form onsubmit="handleCreateContest(event)">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Title</label>
+                                    <input type="text" id="contestTitle" required class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                                    <textarea id="contestDesc" rows="3" required class="w-full px-3 py-2 border border-gray-300 rounded-md"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Entry Deadline</label>
+                                    <input type="datetime-local" id="contestDeadline" required class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Prize Pool</label>
+                                    <input type="text" id="contestPrize" placeholder="$10,000" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                </div>
+                                <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-md font-semibold hover:bg-green-700">
+                                    Create Contest
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Helper functions
+        function getCurrentView() {
+            return window.currentView || 'landing';
+        }
+        
+        function setCurrentView(view) {
+            window.currentView = view;
+        }
+        
+        function navigateTo(view, param = null) {
+            setCurrentView(view);
+            window.currentParam = param;
+            render();
+        }
+        
+        function viewContestLeaderboard(contestId) {
+            setCurrentView('leaderboard');
+            window.currentParam = contestId;
+            render();
+        }
+        
+        function showLogin() {
+            const modalDiv = document.createElement('div');
+            modalDiv.innerHTML = LoginModal();
+            document.body.appendChild(modalDiv);
+        }
+        
+        function showSignup() {
+            const modalDiv = document.createElement('div');
+            modalDiv.innerHTML = SignupModal();
+            document.body.appendChild(modalDiv);
+        }
+        
+        function showCreateContest() {
+            const modalDiv = document.createElement('div');
+            modalDiv.innerHTML = CreateContestModal();
+            document.body.appendChild(modalDiv);
+        }
+        
+        function showSubmitPicks(contestId) {
+            navigateTo('submit', contestId);
+        }
+        
+        function closeModal(event) {
+            if (event && event.target !== event.currentTarget) return;
+            const modal = document.querySelector('.fixed');
+            if (modal) modal.remove();
+        }
+        
+        function getUnreadNotificationCount() {
+            return store.notifications.filter(n => !n.read && n.user_id === store.currentUser?.id).length;
+        }
+        
+        function toggleNotifications() {
+            const panel = document.getElementById('notificationPanel');
+            if (panel) {
+                panel.classList.toggle('hidden');
+                if (!panel.classList.contains('hidden')) {
+                    updateNotificationList();
+                }
+            }
+        }
+        
+        function updateNotificationList() {
+            const listDiv = document.getElementById('notificationList');
+            if (listDiv) {
+                const userNotifications = store.notifications.filter(n => n.user_id === store.currentUser?.id);
+                listDiv.innerHTML = userNotifications.length > 0 ? 
+                    userNotifications.map(n => `
+                        <div class="py-2 border-b border-gray-100">
+                            <p class="text-sm">${n.message}</p>
+                            <p class="text-xs text-gray-400">${new Date(n.created_at).toLocaleString()}</p>
+                        </div>
+                    `).join('') :
+                    '<p class="text-gray-500 text-sm">No notifications</p>';
+                
+                // Mark as read
+                store.notifications.forEach(n => {
+                    if (n.user_id === store.currentUser?.id) n.read = true;
+                });
+                saveToLocalStorage();
+            }
+        }
+        
+        function getStatusColor(status) {
+            switch(status) {
+                case 'active': return 'bg-green-100 text-green-800';
+                case 'draft': return 'bg-gray-100 text-gray-800';
+                case 'completed': return 'bg-blue-100 text-blue-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+        
+        // Event handlers
+        function handleLogin(event) {
+            event.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            const result = login(email, password);
+            if (result.success) {
+                closeModal();
+                navigateTo('dashboard');
+                showToast('Logged in successfully!', 'success');
+            } else {
+                showToast(result.error, 'error');
+            }
+        }
+        
+        function handleSignup(event) {
+            event.preventDefault();
+            const userData = {
+                full_name: document.getElementById('signupName').value,
+                email: document.getElementById('signupEmail').value,
+                phone: document.getElementById('signupPhone').value,
+                password: document.getElementById('signupPassword').value
+            };
+            
+            const result = signup(userData);
+            if (result.success) {
+                closeModal();
+                navigateTo('dashboard');
+                showToast('Account created successfully!', 'success');
+                addNotification(result.user.id, 'welcome', 'Welcome to Golf Contest Platform!');
+            } else {
+                showToast(result.error, 'error');
+            }
+        }
+        
+        function handleSubmitPicks(event, contestId) {
+            event.preventDefault();
+            const selects = document.querySelectorAll('.golfer-select');
+            const picks = Array.from(selects).map(select => select.value).filter(v => v);
+            
+            if (picks.length !== 5) {
+                showToast('Please select exactly 5 golfers', 'error');
+                return;
+            }
+            
+            const result = submitPicks(contestId, picks);
+            if (result.success) {
+                showToast('Picks submitted successfully!', 'success');
+                navigateTo('dashboard');
+            } else {
+                showToast(result.error, 'error');
+            }
+        }
+        
+        function handleCreateContest(event) {
+            event.preventDefault();
+            const contestData = {
+                title: document.getElementById('contestTitle').value,
+                description: document.getElementById('contestDesc').value,
+                entry_deadline: new Date(document.getElementById('contestDeadline').value).toISOString(),
+                prize_pool: document.getElementById('contestPrize').value || 'TBD',
+                status: 'active'
+            };
+            
+            createContest(contestData);
+            closeModal();
+            navigateTo('admin');
+            showToast('Contest created successfully!', 'success');
+        }
+        
+        function runScoringAndRefresh() {
+            runScoring();
+            showToast('Scoring engine completed!', 'success');
+            render();
+        }
+        
+        function editContest(contestId) {
+            const contest = store.contests.find(c => c.id === contestId);
+            if (contest) {
+                const newStatus = prompt('Enter new status (active/draft/completed):', contest.status);
+                if (newStatus && ['active', 'draft', 'completed'].includes(newStatus)) {
+                    updateContest(contestId, { status: newStatus });
+                    showToast('Contest updated!', 'success');
+                    render();
+                }
+            }
+        }
+        
+        function toggleContestStatus(contestId) {
+            const contest = store.contests.find(c => c.id === contestId);
+            if (contest) {
+                const newStatus = contest.status === 'active' ? 'completed' : 'active';
+                updateContest(contestId, { status: newStatus });
+                showToast(`Contest ${newStatus === 'active' ? 'activated' : 'closed'}!`, 'success');
+                render();
+            }
+        }
+        
+        function exportData() {
+            const data = {
+                users: store.users,
+                contests: store.contests,
+                submissions: store.submissions,
+                scores: store.scores,
+                exportDate: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `golf_contest_export_${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Data exported successfully!', 'success');
+        }
+        
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg text-white z-50 fade-in ${
+                type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600'
+            }`;
+            toast.innerHTML = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        // Render pick selection UI
+        function renderPicksSelection() {
+            const picksList = document.getElementById('picksList');
+            if (picksList) {
+                picksList.innerHTML = '';
+                for (let i = 0; i < 5; i++) {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center gap-4';
+                    div.innerHTML = `
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                            <span class="text-green-600 font-bold">${i + 1}</span>
+                        </div>
+                        <select class="golfer-select flex-1 p-2 border border-gray-300 rounded-md focus:ring-green-500 focus:border-green-500">
+                            <option value="">Select a golfer...</option>
+                            ${GOLFERS.map(g => `<option value="${g.name}">${g.name} (Rank #${g.world_ranking}) - ${g.country}</option>`).join('')}
+                        </select>
+                    `;
+                    picksList.appendChild(div);
+                }
+            }
+        }
+        
+        // Main render function
+        function render() {
+            const app = document.getElementById('app');
+            if (!app) return;
+            
+            if (!store.currentUser) {
+                app.innerHTML = LandingPage();
+                return;
+            }
+            
+            const view = getCurrentView();
+            let content = '';
+            
+            switch(view) {
+                case 'dashboard':
+                    content = DashboardPage();
+                    break;
+                case 'contests':
+                    content = ContestsPage();
+                    break;
+                case 'leaderboard':
+                    content = LeaderboardPage(window.currentParam);
+                    break;
+                case 'admin':
+                    content = AdminPage();
+                    break;
+                case 'submit':
+                    content = SubmitPicksPage(window.currentParam);
+                    break;
+                default:
+                    content = DashboardPage();
+                    setCurrentView('dashboard');
+            }
+            
+            app.innerHTML = `
+                ${Navigation()}
+                ${content}
+            `;
+            
+            // Re-attach pick selection renderer if needed
+            if (view === 'submit') {
+                setTimeout(renderPicksSelection, 0);
+            }
+        }
+        
+        // Initialize app
+        loadFromLocalStorage();
+        
+        // Make functions globally available
+        window.navigateTo = navigateTo;
+        window.showLogin = showLogin;
+        window.showSignup = showSignup;
+        window.showCreateContest = showCreateContest;
+        window.showSubmitPicks = showSubmitPicks;
+        window.viewContestLeaderboard = viewContestLeaderboard;
+        window.closeModal = closeModal;
+        window.handleLogin = handleLogin;
+        window.handleSignup = handleSignup;
+        window.handleSubmitPicks = handleSubmitPicks;
+        window.handleCreateContest = handleCreateContest;
+        window.runScoringAndRefresh = runScoringAndRefresh;
+        window.editContest = editContest;
+        window.toggleContestStatus = toggleContestStatus;
+        window.exportData = exportData;
+        window.logout = logout;
+        window.toggleNotifications = toggleNotifications;
+        
+        // Start app
+        render();
+    </script>
+</body>
+</html>
